@@ -24,7 +24,7 @@ const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const today=()=>new Date().toLocaleDateString('sv');
 // Tempel URL Web App Apps Script di antara tanda kutip
-const GAS_URL='TEMPEL_URL_DI_SINI';
+const GAS_URL='https://script.google.com/macros/s/AKfycbz4JK7cNnNuiDFrPjy7ugf6n-bnz5pSc4JKYJR_8FNBio9sDxRWn-rOn5KQa8s0nKnT/exec';
 let db={menu:[],trx:[]};
 let role='',tab='Kasir',cart={},from=today(),to=today();
 const find=id=>db.menu.find(m=>m.id==id);
