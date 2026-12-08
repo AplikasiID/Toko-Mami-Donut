@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mami Donut</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#a8235a"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
 <style>
 body{margin:0;background:#fbe9ef;color:#2b1a20;font:15px system-ui,sans-serif}
 header,main{max-width:1100px;margin:auto;padding:12px}header h1{color:#a8235a}.box{box-shadow:0 6px 18px #a8235a1f}
@@ -64,6 +65,29 @@ nav button{min-height:52px;font-size:16px}
 .kanan{padding:48px;gap:18px}.login h1{font-size:44px}.login input{min-height:60px;font-size:26px}.login button{min-height:60px;font-size:20px}
 }
 @media screen and (min-width:801px) and (orientation:portrait){.login{flex-direction:column;max-width:640px}}
+@media screen{
+body{background:#FFF5F8;color:#2B1620;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-weight:500}
+header,.box{background:#fff;border:1px solid #F3DCE4;border-radius:16px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+header h1,.login h1{color:#2B1620;font-weight:800}
+button{background:#D6336C;border-color:#D6336C;border-radius:14px;font-weight:700;min-height:44px}
+input,select{border-color:#EBC7D4;border-radius:14px;background:#fff;color:#2B1620}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #D6336C;outline-offset:2px}
+button.polos{background:#F8E8EE;border-color:#F8E8EE;color:#2B1620}button.bahaya{background:#A61E4D;border-color:#A61E4D}
+nav button{background:transparent;border-color:transparent;color:#6E5560;text-align:left}
+nav button:disabled{background:#FFE3EC;color:#A61E4D;opacity:1}
+.cari{width:100%;box-sizing:border-box;min-height:48px;margin-bottom:12px}
+.item b{font-weight:600}.item svg,.item img{background:#FFD9E6;border-radius:14px;padding:6px;box-sizing:border-box}
+#pop,#msg{background:#fff;border-color:#F3DCE4}
+.kiri{background:#A61E4D}h2{font-weight:800}
+}
+@media screen and (max-width:800px){
+header{border-width:0 0 1px;border-radius:0;background:#FFF5F8}
+nav button{text-align:center}
+.grid{grid-template-columns:1fr}
+.item{display:flex;align-items:center;gap:12px;text-align:left;padding:10px}
+.item svg,.item img{width:56px;height:56px;margin:0;flex-shrink:0}.item p{flex:1;margin:0}.item button{width:auto;flex-shrink:0}
+#ke{background:#A61E4D;border-color:#A61E4D}
+}
 </style></head><body>
 <header></header><main></main><div id="struk"></div><dialog id="pop"></dialog><dialog id="msg"></dialog>
 <script>
@@ -78,20 +102,21 @@ const GAS_URL='https://script.google.com/macros/s/AKfycbz4JK7cNnNuiDFrPjy7ugf6n-
 let db={menu:[],trx:[]};
 let role='',tab='Kasir',cart={},from=today(),to=today();
 const find=id=>db.menu.find(m=>m.id==id);
-const total=()=>Object.entries(cart).reduce((t,[i,q])=>t+harga(find(i))*q,0);
-let pin='',sibuk=false,uid='';
+const potongan=()=>member?Math.min(atur.diskon,sub()):0,pajak=()=>Math.round((sub()-potongan())*atur.pajak/100),total=()=>sub()-potongan()+pajak();
+const sub=()=>Object.entries(cart).reduce((t,[i,q])=>t+harga(find(i))*q,0);
+let akun={},nama='',atur={diskon:0,pajak:0},member=false,tipe='Makan di tempat',kat='Semua',sibuk=false,uid='';
 async function api(aksi,data){if(sibuk)return;sibuk=true;document.body.style.cursor='wait';
- try{const r=await(await fetch(GAS_URL,{method:'POST',body:JSON.stringify({pin,aksi,data})})).json();if(!r.ok){alert(r.pesan);return}db={menu:r.menu,trx:r.trx};return r}
+ try{const r=await(await fetch(GAS_URL,{method:'POST',body:JSON.stringify({...akun,aksi,data})})).json();if(!r.ok){alert(r.pesan);return}db={menu:r.menu,trx:r.trx,staf:r.staf};nama=r.nama;atur=r.atur;return r}
  catch(e){alert('Gagal terhubung. Periksa internet dan GAS_URL.')}finally{sibuk=false;document.body.style.cursor=''}}
-async function login(){pin=$('#pin').value;const r=await api('muat');if(r){role=r.role;tab='Kasir';draw()}}
-async function logout(){if(!await tanya('Keluar dari aplikasi?','Ya, keluar','Keluar'))return;role=pin='';cart={};draw()}
+async function login(){akun={user:$('#user').value,sandi:$('#pin').value};const r=await api('muat');if(r){role=r.role;tab=role=='Admin'?'Ringkasan':'Kasir';draw()}}
+async function logout(){if(!await tanya('Keluar dari aplikasi?','Ya, keluar','Keluar'))return;role='';akun={};member=false;cart={};draw()}
 function go(t){tab=t;document.body.classList.remove('buka');if($('#pop').open)$('#pop').close();draw()}
-function lainnya(){popup(`<h2>Lainnya</h2>${role=='Admin'?`<button onclick="go('Promo')">Promo</button><button onclick="go('Laporan')">Laporan</button>`:''}<button onclick="tutupPop();logout()">Keluar (${role})</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
+function lainnya(){popup(`<h2>Lainnya</h2>${role=='Admin'?`<button onclick="go('Ringkasan')">Ringkasan</button><button onclick="go('Staf')">Staf</button><button onclick="go('Promo')">Promo</button><button onclick="go('Laporan')">Laporan</button>`:''}<button onclick="tutupPop();logout()">Keluar (${role})</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
 async function segar(){$('#info').textContent='Memuat…';if(await api('muat')){draw();$('#info').textContent='✓ Diperbarui '+new Date().toLocaleTimeString('id-ID')}else $('#info').textContent='Gagal memuat'}
 function add(id,d){const q=(cart[id]||0)+d;if(q>find(id).s)return alert('Stok tidak cukup');q>0?cart[id]=q:delete cart[id];uid='';draw()}
 async function pay(){const t=total(),m=$('#metode').value,u=m=='Tunai'?angka($('#uang').value):t;
  if(!t)return alert('Keranjang kosong');if(u<t)return alert('Uang kurang');uid=uid||Date.now()+'-'+Math.random().toString(36).slice(2);
- const r=await api('bayar',{uid,m,u,tgl:today(),jam:new Date().toLocaleTimeString('id-ID'),items:Object.entries(cart).map(([id,q])=>({id,q}))});
+ const r=await api('bayar',{uid,m,u,member,tipe,tgl:today(),jam:new Date().toLocaleTimeString('id-ID'),items:Object.entries(cart).map(([id,q])=>({id,q}))});
  if(!r)return;document.body.classList.remove('buka');cart={};uid='';draw();if(await tanya('Kembalian '+rp(u-t),'Cetak struk','Pembayaran berhasil'))cetak(r.no)}
 // Cetak dari HP/iPad lewat aplikasi printer
 function cetakHP(x){
@@ -100,6 +125,7 @@ function cetakHP(x){
  const angkaRp=n=>Number(n).toLocaleString('id-ID'),kk=(a,b)=>a+' '.repeat(Math.max(1,32-a.length-b.length))+b,garis='-'.repeat(32);
  const baris=['MAMI DONUT',x.no,x.tgl+' '+x.jam,garis];
  x.items.forEach(i=>{baris.push(i.n.slice(0,32),kk(i.q+' x '+angkaRp(i.h),angkaRp(i.q*i.h)))});
+ if(x.sub)baris.push(garis,kk('Subtotal',angkaRp(x.sub)),kk('Diskon',angkaRp(x.disk)),kk('Pajak',angkaRp(x.pajak)),x.tipe);
  baris.push(garis,kk('TOTAL',angkaRp(x.t)),kk(x.m,angkaRp(x.u)),kk('Kembali',angkaRp(x.u-x.t)));
  if(x.batal)baris.push('** DIBATALKAN **');baris.push('','Terima kasih','','');
  if(android){location.href='rawbt:base64,'+btoa(baris.join('\n').replace(/[^\x20-\x7e\n]/g,'?'));return true}
@@ -109,15 +135,15 @@ function cetakHP(x){
  if(!navigator.canShare||!navigator.canShare({files:[file]}))return false;
  navigator.share({files:[file]}).catch(e=>{if(e.name!='AbortError')alert('Tekan "Cetak struk terakhir" untuk membagikan struk.')});return true}
 function cetak(no){const x=db.trx.find(a=>a.no==no);if(cetakHP(x))return;const r=(a,b)=>`<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
- $('#struk').innerHTML=`<h3>Mami Donut</h3>${x.no}<br>${x.tgl} ${x.jam}<hr>${x.items.map(i=>esc(i.n)+r(i.q+' x '+rp(i.h),rp(i.q*i.h))+(i.normal>i.h?r('Hemat',rp((i.normal-i.h)*i.q)):'')).join('')}<hr>${r('Total',rp(x.t))}${r(x.m,rp(x.u))}${r('Kembali',rp(x.u-x.t))}${x.batal?'<b>DIBATALKAN</b>':''}<p>Terima kasih</p>`;print()}
-async function kirim(a,d){const r=await api(a,d);draw();if(r)dialog('✓ Berhasil',{baru:'Menu baru ditambahkan.',ubah:'Perubahan disimpan.',hapus:'Menu dihapus.',batal:'Transaksi dibatalkan.',hapusTrx:'Riwayat dihapus.',promo:d.hp?'Promo diaktifkan.':'Promo dihentikan.'}[a],'OK')}
+ $('#struk').innerHTML=`<h3>Mami Donut</h3>${x.no}<br>${x.tgl} ${x.jam}<hr>${x.items.map(i=>esc(i.n)+r(i.q+' x '+rp(i.h),rp(i.q*i.h))+(i.normal>i.h?r('Hemat',rp((i.normal-i.h)*i.q)):'')).join('')}<hr>${x.sub?r('Subtotal',rp(x.sub))+r('Diskon',rp(x.disk))+r('Pajak',rp(x.pajak)):''}${r('Total',rp(x.t))}${x.tipe||''}${r(x.m,rp(x.u))}${r('Kembali',rp(x.u-x.t))}${x.batal?'<b>DIBATALKAN</b>':''}<p>Terima kasih</p>`;print()}
+async function kirim(a,d){const r=await api(a,d);draw();if(r)dialog('✓ Berhasil',{baru:'Menu baru ditambahkan.',ubah:'Perubahan disimpan.',hapus:'Menu dihapus.',batal:'Transaksi dibatalkan.',hapusTrx:'Riwayat dihapus.',stafSimpan:'Akun disimpan.',stafHapus:'Akun dihapus.',promo:d.hp?'Promo diaktifkan.':'Promo dihentikan.'}[a],'OK')}
 async function batal(no){const alasan=await dialog('Batalkan transaksi','Apa alasannya?','Batalkan transaksi',true,true);if(alasan)kirim('batal',{no,alasan})}
 function ubah(id,k,v){kirim('ubah',{id,k,v:k=='n'?v:k=='h'?rupiah(v):angka(v)})}
 const gambar=m=>m.g?`<img src="${esc(m.g)}" alt="" width="90" height="90" style="border-radius:50%;margin:auto">`:donat(esc(m.w));
 function popup(isi){const d=$('#pop');d.innerHTML=isi;d.showModal()}
 const tutupPop=()=>$('#pop').close();
-function edit(id){const m=find(id);popup(`${gambar(m)}<h2>Edit menu</h2><label>Nama<input id="en" value="${esc(m.n)}"></label><label>Harga (Rp)<input id="eh" inputmode="numeric" value="${Number(m.h).toLocaleString('id-ID')}"></label><label>Stok<input id="es" inputmode="numeric" value="${+m.s}"></label><div class="aksi"><button class="polos" onclick="tutupPop()">Batal</button><button id="ok" onclick="simpanEdit(${+m.id})">Simpan</button></div>`)}
-async function simpanEdit(id){const m=find(id),baru={n:$('#en').value.trim(),h:rupiah($('#eh').value),s:angka($('#es').value)};
+function edit(id){const m=find(id);popup(`${gambar(m)}<h2>Edit menu</h2><label>Nama<input id="en" value="${esc(m.n)}"></label><label>Harga (Rp)<input id="eh" inputmode="numeric" value="${Number(m.h).toLocaleString('id-ID')}"></label><label>Stok<input id="es" inputmode="numeric" value="${+m.s}"></label><label>Kategori<select id="ec">${['Donut','Paket','Minuman'].map(k=>`<option ${k==m.c?'selected':''}>${k}`).join('')}</select></label><div class="aksi"><button class="polos" onclick="tutupPop()">Batal</button><button id="ok" onclick="simpanEdit(${+m.id})">Simpan</button></div>`)}
+async function simpanEdit(id){const m=find(id),baru={n:$('#en').value.trim(),h:rupiah($('#eh').value),s:angka($('#es').value),c:$('#ec').value};
  if(!baru.n||!baru.h)return alert('Nama dan harga wajib diisi');const t=$('#ok');t.disabled=true;t.textContent='Menyimpan…';
  for(const k in baru)if(baru[k]!==m[k]&&!await api('ubah',{id,k,v:baru[k]})){t.disabled=false;t.textContent='Simpan';return}
  draw();popup('<h2>✓ Tersimpan</h2><button onclick="tutupPop()">OK</button>')}
@@ -135,26 +161,35 @@ function setPromo(stop){const id=$('#pm').value,hp=stop?0:rupiah($('#ph').value)
 function ganti(id,f){if(!f)return;const im=new Image();im.onerror=()=>alert('Foto tidak bisa dibaca. Pakai JPG atau PNG.');im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const z=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);kirim('ubah',{id,k:'g',v:c.toDataURL('image/jpeg',.8)})};im.src=URL.createObjectURL(f)}
 function hapus(id){const m=find(id);popup(`${gambar(m)}<h2>Hapus menu?</h2><p><b>${esc(m.n)}</b><br>${rp(m.h)} · Stok ${+m.s}</p><div class="aksi"><button class="polos" onclick="tutupPop()">Batal</button><button class="bahaya" onclick="tutupPop();delete cart[${+m.id}];kirim('hapus',{id:${+m.id}})">Ya, hapus</button></div>`)}
 function baru(){const n=$('#nn').value.trim(),h=rupiah($('#nh').value),f=$('#nf').files[0];if(!n||h<=0)return alert('Isi nama dan harga');
- const done=g=>{kirim('baru',{n,h,s:Number($('#ns').value)||0,g})};
+ const done=g=>{kirim('baru',{n,h,s:Number($('#ns').value)||0,g,c:$('#nc').value})};
  if(!f)return done();const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,200,200);done(c.toDataURL('image/jpeg',.8))};im.src=URL.createObjectURL(f)}
 function tutup(t){const s=angka($('#hitung').value)-t;$('#selisih').textContent=s?(s<0?'Kurang ':'Lebih ')+rp(Math.abs(s)):'Pas'}
 const donat=w=>`<svg viewBox="0 0 200 200" width="110" style="display:block;margin:auto" role="img" aria-label="Gambar donat"><circle cx="100" cy="100" r="62" fill="none" stroke="#d99a4e" stroke-width="64"/><circle cx="100" cy="97" r="61" fill="none" stroke="${w}" stroke-width="50" stroke-linecap="round"/><rect x="62" y="52" width="16" height="6" rx="3" fill="#fff" transform="rotate(30 70 55)"/><rect x="112" y="40" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(-15 120 43)"/><rect x="146" y="70" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(55 154 73)"/><rect x="150" y="122" width="16" height="6" rx="3" fill="#fff" transform="rotate(-40 158 125)"/><rect x="108" y="152" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(10 116 155)"/><rect x="58" y="136" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(-55 66 139)"/><rect x="38" y="92" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(75 46 95)"/></svg>`;
+let kata='';
+function cari(v){kata=v;document.querySelectorAll('.item').forEach(e=>e.style.display=(kat=='Semua'||e.dataset.c==kat)&&e.querySelector('b').textContent.toLowerCase().includes(v.toLowerCase())?'':'none')}
+async function hapusStaf(user){if(await tanya('Akun '+user+' akan dihapus.','Ya, hapus','Hapus akun?'))kirim('stafHapus',{user})}
+function ringkasan(){const sah=db.trx.filter(x=>!x.batal),jml=a=>a.reduce((t,x)=>t+x.t,0);
+ const hari=[6,5,4,3,2,1,0].map(n=>{const d=new Date();d.setDate(d.getDate()-n);const t=d.toLocaleDateString('sv');return{l:d.toLocaleDateString('id-ID',{weekday:'short'}),v:jml(sah.filter(x=>x.tgl==t))}});
+ const ini=sah.filter(x=>x.tgl==today()),max=Math.max(1,...hari.map(a=>a.v)),tipis=db.menu.filter(m=>m.s<=10);
+ return `<div class="grid">${[['Penjualan hari ini',rp(jml(ini))],['Transaksi',ini.length],['Produk terjual',ini.reduce((t,x)=>t+x.items.reduce((a,i)=>a+i.q,0),0)]].map(k=>`<div class="box">${k[0]}<h2>${k[1]}</h2></div>`).join('')}</div><div class="box"><b>Penjualan 7 hari</b><div style="display:flex;gap:8px;height:170px;align-items:flex-end">${hari.map(a=>`<div style="flex:1;text-align:center;font-size:12px" title="${rp(a.v)}">${Math.round(a.v/1000)}rb<div style="height:${a.v/max*120}px;background:#D6336C;border-radius:8px 8px 0 0"></div>${a.l}</div>`).join('')}</div></div><div class="box"><b>Stok menipis (10 atau kurang)</b>${tipis.map(m=>`<p>${esc(m.n)}: ${m.s?'sisa '+m.s:'habis'}</p>`).join('')||'<p>Semua stok aman</p>'}</div>`}
 function draw(){
  for(const i in cart)if(!find(i))delete cart[i];
- if(!role){$('header').innerHTML='';$('main').innerHTML=`<div class="login"><div class="kiri"><svg viewBox="0 0 200 200" width="180" role="img" aria-label="Donat stroberi dengan meses"><circle cx="100" cy="100" r="62" fill="none" stroke="#d99a4e" stroke-width="64"/><circle cx="100" cy="97" r="61" fill="none" stroke="#f26d9d" stroke-width="50" stroke-linecap="round"/><rect x="62" y="52" width="16" height="6" rx="3" fill="#fff" transform="rotate(30 70 55)"/><rect x="112" y="40" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(-15 120 43)"/><rect x="146" y="70" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(55 154 73)"/><rect x="150" y="122" width="16" height="6" rx="3" fill="#fff" transform="rotate(-40 158 125)"/><rect x="108" y="152" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(10 116 155)"/><rect x="58" y="136" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(-55 66 139)"/><rect x="38" y="92" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(75 46 95)"/></svg><b>Manisnya setiap hari</b></div><div class="kanan"><h1>Mami Donut</h1><p>Masukkan PIN untuk mulai berjualan</p><label for="pin">PIN</label><input id="pin" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"><button onclick="login()">Masuk</button></div></div>`;return}
- const tabs=role=='Admin'?['Kasir','Riwayat','Menu','Promo','Laporan']:['Kasir','Riwayat'];
- $('header').innerHTML=`<h1>Mami Donut</h1><button class="atas" aria-label="Segarkan" onclick="segar()">↻</button><nav>${tabs.map(t=>`<button class="${t=='Promo'||t=='Laporan'?'ekstra':''}" onclick="go('${t}')" ${t==tab?'disabled':''}>${t}</button>`).join('')}<button class="ekstra bawah" onclick="segar()">↻ Segarkan</button><button class="ekstra" onclick="logout()">Keluar (${role})</button><button class="lain" onclick="lainnya()">⋯ Lainnya</button></nav><small id="info"></small>`;
+ if(!role){$('header').innerHTML='';$('main').innerHTML=`<div class="login"><div class="kiri"><svg viewBox="0 0 200 200" width="180" role="img" aria-label="Donat stroberi dengan meses"><circle cx="100" cy="100" r="62" fill="none" stroke="#d99a4e" stroke-width="64"/><circle cx="100" cy="97" r="61" fill="none" stroke="#f26d9d" stroke-width="50" stroke-linecap="round"/><rect x="62" y="52" width="16" height="6" rx="3" fill="#fff" transform="rotate(30 70 55)"/><rect x="112" y="40" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(-15 120 43)"/><rect x="146" y="70" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(55 154 73)"/><rect x="150" y="122" width="16" height="6" rx="3" fill="#fff" transform="rotate(-40 158 125)"/><rect x="108" y="152" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(10 116 155)"/><rect x="58" y="136" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(-55 66 139)"/><rect x="38" y="92" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(75 46 95)"/></svg><b>Kasir manis untuk toko donat Anda</b></div><div class="kanan"><h1>Mami Donut</h1><p>Selamat datang. Masuk untuk mulai bertugas.</p><label for="user">Nama pengguna</label><input id="user" autocomplete="username" autocapitalize="none"><label for="pin">Kata sandi</label><input id="pin" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"><button onclick="login()">Masuk</button></div></div>`;return}
+ const tabs=role=='Admin'?['Ringkasan','Kasir','Riwayat','Menu','Promo','Laporan','Staf']:['Kasir','Riwayat'];
+ $('header').innerHTML=`<h1>Mami Donut</h1><button class="atas" aria-label="Segarkan" onclick="segar()">↻</button><nav>${tabs.map(t=>`<button class="${['Ringkasan','Promo','Laporan','Staf'].includes(t)?'ekstra':''}" onclick="go('${t}')" ${t==tab?'disabled':''}>${t}</button>`).join('')}<button class="ekstra bawah" onclick="segar()">↻ Segarkan</button><button class="ekstra" onclick="logout()">Keluar (${role})</button><button class="lain" onclick="lainnya()">⋯ Lainnya</button></nav><small id="info"></small>`;
  let h='';
- if(tab=='Kasir')h=`<div class="split"><div class="grid">${db.menu.map(m=>`<div class="box item ${m.s?'':'habis'}">${m.g?`<img src="${esc(m.g)}" alt="">`:donat(esc(m.w))}<p><b>${esc(m.n)}</b><br>${promo(m)?`<s>${rp(m.h)}</s> <b>${rp(m.hp)}</b>`:rp(m.h)}<br>Stok ${m.s}</p><button onclick="add(${+m.id},1)" ${m.s?'':'disabled'}>${m.s?'+ Tambah':'Habis'}</button></div>`).join('')}</div>
- <div class="kr"><button class="polos tutupkr" onclick="document.body.classList.remove('buka')">Tutup ✕</button><div class="box"><b>Keranjang</b>${Object.entries(cart).map(([i,q])=>`<div class="row"><span style="flex:1">${esc(find(i).n)}</span><button onclick="add(${i},-1)">−</button>${q}<button onclick="add(${i},1)">+</button><button onclick="add(${i},-${q})">Hapus</button></div>`).join('')}<h2>${rp(total())}</h2><div class="row"><select id="metode"><option>Tunai<option>QRIS<option>Transfer</select><input id="uang" inputmode="numeric" placeholder="Uang diterima"><button onclick="$('#uang').value=total()">Uang pas</button><button onclick="pay()">Bayar</button></div></div>${db.trx.length?`<div class="box"><button style="width:100%" onclick="cetak('${esc(db.trx[db.trx.length-1].no)}')">Cetak struk terakhir (${esc(db.trx[db.trx.length-1].no)})</button></div>`:''}</div></div><button id="ke" onclick="document.body.classList.add('buka')">🛒 ${Object.values(cart).reduce((a,q)=>a+q,0)} item · ${rp(total())}</button>`;
+ if(tab=='Kasir')h=`<input class="cari" type="search" placeholder="Cari donat" aria-label="Cari produk" value="${esc(kata)}" oninput="cari(this.value)"><div class="row" style="margin-bottom:10px">${['Semua','Donut','Paket','Minuman'].map(k=>`<button class="${k==kat?'':'polos'}" onclick="kat='${k}';draw()">${k}</button>`).join('')}</div><div class="split"><div class="grid">${db.menu.map(m=>`<div class="box item ${m.s?'':'habis'}" data-c="${esc(m.c)}">${m.g?`<img src="${esc(m.g)}" alt="">`:donat(esc(m.w))}<p><b>${esc(m.n)}</b><br>${promo(m)?`<s>${rp(m.h)}</s> <b>${rp(m.hp)}</b>`:rp(m.h)}<br>Stok ${m.s}</p><button onclick="add(${+m.id},1)" ${m.s?'':'disabled'}>${m.s?'+ Tambah':'Habis'}</button></div>`).join('')}</div>
+ <div class="kr"><button class="polos tutupkr" onclick="document.body.classList.remove('buka')">Tutup ✕</button><div class="box"><b>Keranjang</b>${Object.entries(cart).map(([i,q])=>`<div class="row"><span style="flex:1">${esc(find(i).n)}</span><button onclick="add(${i},-1)">−</button>${q}<button onclick="add(${i},1)">+</button><button onclick="add(${i},-${q})">Hapus</button></div>`).join('')}<div class="row"><select onchange="tipe=this.value">${['Makan di tempat','Bawa pulang'].map(v=>`<option ${v==tipe?'selected':''}>${v}`).join('')}</select><label><input type="checkbox" ${member?'checked':''} onchange="member=this.checked;draw()"> Member</label></div><p>Subtotal ${rp(sub())}<br>Diskon ${rp(potongan())}<br>Pajak ${atur.pajak}% ${rp(pajak())}</p><h2>${rp(total())}</h2><div class="row"><select id="metode"><option>Tunai<option>QRIS<option>Transfer</select><input id="uang" inputmode="numeric" placeholder="Uang diterima"><button onclick="$('#uang').value=total()">Uang pas</button><button onclick="pay()">Bayar</button></div></div>${db.trx.length?`<div class="box"><button style="width:100%" onclick="cetak('${esc(db.trx[db.trx.length-1].no)}')">Cetak struk terakhir (${esc(db.trx[db.trx.length-1].no)})</button></div>`:''}</div></div><button id="ke" onclick="document.body.classList.add('buka')">🛒 ${Object.values(cart).reduce((a,q)=>a+q,0)} item · ${rp(total())}</button>`;
  const list=db.trx.filter(x=>x.tgl>=from&&x.tgl<=to),ok=list.filter(x=>!x.batal);
  const filter=`<div class="box row">Dari <input type="date" value="${from}" onchange="from=this.value;draw()"> sampai <input type="date" value="${to}" onchange="to=this.value;draw()"></div>`;
  if(tab=='Riwayat')h=filter+`<div class="box"><table>${list.slice().reverse().map(x=>`<tr><td>${esc(x.no)}<td>${esc(x.tgl)} ${esc(x.jam)}<td>${x.items.map(i=>esc(i.n)+' × '+ +i.q).join(', ')}<td>${rp(x.t)}<td>${x.batal?'Batal: '+esc(x.batal):esc(x.m)}<td><button onclick="cetak('${esc(x.no)}')">Cetak</button> ${role=='Admin'&&!x.batal?`<button onclick="batal('${esc(x.no)}')">Batalkan</button>`:''}${role=='Admin'&&x.batal?`<button onclick="hapusTrx('${esc(x.no)}')">Hapus</button>`:''}`).join('')||'<tr><td>Belum ada transaksi'}</table></div>`;
- if(tab=='Menu')h=`<div class="box row"><input id="nn" placeholder="Nama menu"><input id="nh" inputmode="numeric" placeholder="Harga"><input id="ns" type="number" placeholder="Stok"><input id="nf" type="file" accept="image/*"><button onclick="baru()">Tambah menu</button></div>${db.menu.some(m=>m.h>0&&m.h<1000)?'<div class="box row">Ada harga yang belum lengkap. <button onclick="perbaiki()">Perbaiki harga (× 1.000)</button></div>':''}<div class="box"><table class="menu"><tr><th>Nama<th>Harga<th>Stok (0 = habis)<th>${db.menu.map(m=>`<tr><td><b>${esc(m.n)}</b><td>${rp(m.h)}<td>${+m.s}<td>${m.g?`<img src="${esc(m.g)}" alt="" width="42" height="42">`:''}<label>Ganti foto <input type="file" accept="image/*" onchange="ganti(${+m.id},this.files[0])"></label><td><button onclick="edit(${+m.id})">Edit</button> <button onclick="hapus(${+m.id})">Hapus</button>`).join('')}</table></div>`;
+ if(tab=='Menu')h=`<div class="box row"><input id="nn" placeholder="Nama menu"><input id="nh" inputmode="numeric" placeholder="Harga"><input id="ns" type="number" placeholder="Stok"><select id="nc">${['Donut','Paket','Minuman'].map(k=>`<option>${k}`).join('')}</select><input id="nf" type="file" accept="image/*"><button onclick="baru()">Tambah menu</button></div>${db.menu.some(m=>m.h>0&&m.h<1000)?'<div class="box row">Ada harga yang belum lengkap. <button onclick="perbaiki()">Perbaiki harga (× 1.000)</button></div>':''}<div class="box"><table class="menu"><tr><th>Nama<th>Harga<th>Stok (0 = habis)<th>${db.menu.map(m=>`<tr><td><b>${esc(m.n)}</b><td>${rp(m.h)}<td>${+m.s}<td>${m.g?`<img src="${esc(m.g)}" alt="" width="42" height="42">`:''}<label>Ganti foto <input type="file" accept="image/*" onchange="ganti(${+m.id},this.files[0])"></label><td><button onclick="edit(${+m.id})">Edit</button> <button onclick="hapus(${+m.id})">Hapus</button>`).join('')}</table></div>`;
  if(tab=='Promo')h=`<div class="box row"><select id="pm">${db.menu.map(m=>`<option value="${+m.id}">${esc(m.n)} (${rp(m.h)})`).join('')}</select><input id="ph" inputmode="numeric" placeholder="Harga promo">Mulai <input id="p1" type="date" value="${today()}">Sampai <input id="p2" type="date" value="${today()}"><button onclick="setPromo()">Aktifkan</button><button onclick="setPromo(1)">Hentikan promo menu ini</button></div><div class="box"><b>Daftar promo</b>${db.menu.filter(m=>m.hp>0).map(m=>`<p>${esc(m.n)}: ${rp(m.hp)}, ${esc(m.d1)} s.d. ${esc(m.d2)}</p>`).join('')||'<p>Belum ada promo'}</div>`;
+ if(tab=='Ringkasan')h=ringkasan();
+ if(tab=='Staf')h=`<div class="box row"><input id="su" placeholder="Nama pengguna" autocomplete="off"><input id="sn" placeholder="Nama"><input id="ss" type="password" placeholder="Sandi (min. 8)" autocomplete="new-password"><select id="sp"><option>Kasir<option>Admin</select><button onclick="kirim('stafSimpan',{user:$('#su').value,nama:$('#sn').value,sandi:$('#ss').value,peran:$('#sp').value})">Simpan akun</button></div><div class="box">${db.staf.map(a=>`<p class="row"><b style="flex:1">${esc(a.nama)} (${esc(a.user)})</b>${esc(a.peran)}<button class="bahaya" onclick="hapusStaf('${esc(a.user)}')">Hapus</button></p>`).join('')}</div>`;
  if(tab=='Laporan'){const per={};ok.forEach(x=>x.items.forEach(i=>per[i.n]=(per[i.n]||0)+i.q));const sum=a=>a.reduce((t,x)=>t+x.t,0),tunai=sum(ok.filter(x=>x.m=='Tunai'));
  h=filter+`<div class="box"><h2>${rp(sum(ok))} dari ${ok.length} transaksi</h2><table><tr><th>Menu<th>Terjual${Object.entries(per).sort((a,b)=>b[1]-a[1]).map(p=>`<tr><td>${esc(p[0])}<td>${p[1]}`).join('')}</table></div><div class="box row">Tutup kasir, penjualan tunai ${rp(tunai)} <input id="hitung" inputmode="numeric" placeholder="Uang dihitung"><button onclick="tutup(${tunai})">Hitung selisih</button><b id="selisih"></b></div>`}
- $('main').innerHTML=h}
+ $('main').innerHTML=h;cari(kata)}
 draw();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script></body></html>
