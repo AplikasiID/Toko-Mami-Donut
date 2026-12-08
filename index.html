@@ -16,6 +16,8 @@ td,th{padding:6px 10px;text-align:left;border-bottom:1px solid #ddd}
 #struk{display:none;font-family:monospace;width:260px}
 #ke{display:none}
 @media(max-width:800px){.grid{grid-template-columns:1fr 1fr}input,select{max-width:100%;min-width:0}h1{width:100%}#ke{display:block;position:sticky;bottom:8px;width:100%}}
+.login{max-width:340px;margin:5vh auto;background:#fff;border-radius:28px;padding:28px;text-align:center;display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 40px #a8235a33}
+.login svg{margin:auto}.login h1{margin:0;width:auto;color:#a8235a;font-size:34px}.login p{margin:0}.login label{text-align:left;font-weight:600}.login input{text-align:center;font-size:22px;min-height:50px}.login button{min-height:50px;font-weight:700}
 @media print{header,main{display:none}#struk{display:block}body{background:#fff}}
 </style></head><body>
 <header></header><main></main><div id="struk"></div>
@@ -54,7 +56,7 @@ function baru(){const n=$('#nn').value.trim(),h=Number($('#nh').value),f=$('#nf'
 function tutup(t){const s=Number($('#hitung').value)-t;$('#selisih').textContent=s?(s<0?'Kurang ':'Lebih ')+rp(Math.abs(s)):'Pas'}
 function draw(){
  for(const i in cart)if(!find(i))delete cart[i];
- if(!role){$('header').innerHTML='<h1>Mami Donut</h1>';$('main').innerHTML='<div class="box row"><input id="pin" type="password" placeholder="PIN"><button onclick="login()">Masuk</button></div>';return}
+ if(!role){$('header').innerHTML='';$('main').innerHTML=`<div class="login"><svg viewBox="0 0 200 200" width="180" role="img" aria-label="Donat stroberi dengan meses"><circle cx="100" cy="100" r="62" fill="none" stroke="#d99a4e" stroke-width="64"/><circle cx="100" cy="97" r="61" fill="none" stroke="#f26d9d" stroke-width="50" stroke-linecap="round"/><rect x="62" y="52" width="16" height="6" rx="3" fill="#fff" transform="rotate(30 70 55)"/><rect x="112" y="40" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(-15 120 43)"/><rect x="146" y="70" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(55 154 73)"/><rect x="150" y="122" width="16" height="6" rx="3" fill="#fff" transform="rotate(-40 158 125)"/><rect x="108" y="152" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(10 116 155)"/><rect x="58" y="136" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(-55 66 139)"/><rect x="38" y="92" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(75 46 95)"/></svg><h1>Mami Donut</h1><p>Masukkan PIN untuk mulai berjualan</p><label for="pin">PIN</label><input id="pin" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"><button onclick="login()">Masuk</button></div>`;return}
  const tabs=role=='Admin'?['Kasir','Riwayat','Menu','Laporan']:['Kasir','Riwayat'];
  $('header').innerHTML=`<h1>Mami Donut</h1>${tabs.map(t=>`<button onclick="go('${t}')" ${t==tab?'disabled':''}>${t}</button>`).join('')}<button onclick="segar()">Segarkan</button><button onclick="logout()">Keluar (${role})</button>`;
  let h='';
