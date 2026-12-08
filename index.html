@@ -27,12 +27,19 @@ header:empty{display:none}header h1{font-size:24px;margin:0}header:not(:empty)+m
 @media print{@page{margin:0}header,main{display:none!important}body{background:#fff;min-height:0}#struk{display:block;width:48mm;margin:0;padding:0 1mm;font:11px monospace;color:#000}}
 @media screen and (min-width:801px) and (max-width:1100px){header{width:130px}header:not(:empty)+main{margin-left:162px}.split{grid-template-columns:1fr 280px}}
 @media screen and (min-width:801px) and (max-width:900px){.split{grid-template-columns:1fr}}
+@media screen{table.menu{width:100%}table.menu input{width:100%;min-width:70px;box-sizing:border-box}table.menu input[type=file]{width:130px}table.menu td{padding:6px 4px}}
+input[readonly]{background:transparent;border-color:#a8235a40}
+#pop{width:min(340px,90vw);border:1px solid #fff;border-radius:24px;padding:22px;background:#fff0f5f2;color:#2b1a20;text-align:center;box-shadow:0 20px 60px #0005}
+#pop[open]{display:flex;flex-direction:column;gap:12px}#pop::backdrop{background:#4a102a80;backdrop-filter:blur(5px)}#pop h2,#pop p{margin:0}
+#pop label{display:flex;flex-direction:column;gap:4px;text-align:left;font-weight:600}.aksi{display:flex;gap:10px}.aksi button{flex:1}button.polos{background:#fff;color:#a8235a}button.bahaya{background:#b00020;border-color:#b00020}
+@media print{#pop{display:none!important}}
 </style></head><body>
-<header></header><main></main><div id="struk"></div>
+<header></header><main></main><div id="struk"></div><dialog id="pop"></dialog>
 <script>
 const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const angka=v=>Number(String(v).replace(/\D/g,''));
+const rupiah=v=>{const n=angka(v);return n>0&&n<1000?n*1000:n};
 const promo=m=>m.hp>0&&m.d1<=today()&&today()<=m.d2,harga=m=>promo(m)?m.hp:m.h;
 const today=()=>new Date().toLocaleDateString('sv');
 // Tempel URL Web App Apps Script di antara tanda kutip
@@ -73,12 +80,21 @@ function cetak(no){const x=db.trx.find(a=>a.no==no);if(cetakHP(x))return;const r
  $('#struk').innerHTML=`<h3>Mami Donut</h3>${x.no}<br>${x.tgl} ${x.jam}<hr>${x.items.map(i=>esc(i.n)+r(i.q+' x '+rp(i.h),rp(i.q*i.h))+(i.normal>i.h?r('Hemat',rp((i.normal-i.h)*i.q)):'')).join('')}<hr>${r('Total',rp(x.t))}${r(x.m,rp(x.u))}${r('Kembali',rp(x.u-x.t))}${x.batal?'<b>DIBATALKAN</b>':''}<p>Terima kasih</p>`;print()}
 async function kirim(a,d){await api(a,d);draw()}
 function batal(no){const alasan=prompt('Alasan pembatalan:');if(alasan)kirim('batal',{no,alasan})}
-function ubah(id,k,v){kirim('ubah',{id,k,v:k=='n'?v:angka(v)})}
+function ubah(id,k,v){kirim('ubah',{id,k,v:k=='n'?v:k=='h'?rupiah(v):angka(v)})}
+const gambar=m=>m.g?`<img src="${esc(m.g)}" alt="" width="90" height="90" style="border-radius:50%;margin:auto">`:donat(esc(m.w));
+function popup(isi){const d=$('#pop');d.innerHTML=isi;d.showModal()}
+const tutupPop=()=>$('#pop').close();
+function edit(id){const m=find(id);popup(`${gambar(m)}<h2>Edit menu</h2><label>Nama<input id="en" value="${esc(m.n)}"></label><label>Harga (Rp)<input id="eh" inputmode="numeric" value="${Number(m.h).toLocaleString('id-ID')}"></label><label>Stok<input id="es" inputmode="numeric" value="${+m.s}"></label><div class="aksi"><button class="polos" onclick="tutupPop()">Batal</button><button id="ok" onclick="simpanEdit(${+m.id})">Simpan</button></div>`)}
+async function simpanEdit(id){const m=find(id),baru={n:$('#en').value.trim(),h:rupiah($('#eh').value),s:angka($('#es').value)};
+ if(!baru.n||!baru.h)return alert('Nama dan harga wajib diisi');const t=$('#ok');t.disabled=true;t.textContent='Menyimpan…';
+ for(const k in baru)if(baru[k]!==m[k]&&!await api('ubah',{id,k,v:baru[k]})){t.disabled=false;t.textContent='Simpan';return}
+ draw();popup('<h2>✓ Tersimpan</h2><button onclick="tutupPop()">OK</button>')}
+async function perbaiki(){const salah=db.menu.filter(m=>m.h>0&&m.h<1000);if(!confirm('Kalikan 1.000 pada '+salah.length+' harga?'))return;for(const m of salah)if(!await api('ubah',{id:m.id,k:'h',v:m.h*1000}))break;draw()}
 function hapusTrx(no){if(confirm('Hapus permanen '+no+'?'))kirim('hapusTrx',{no})}
-function setPromo(stop){const id=$('#pm').value,hp=stop?0:angka($('#ph').value),d1=$('#p1').value,d2=$('#p2').value;if(!stop&&(!hp||hp>=find(id).h||d1>d2))return alert('Harga promo harus di bawah harga normal, dan tanggal harus benar');kirim('promo',{id,hp,d1,d2})}
+function setPromo(stop){const id=$('#pm').value,hp=stop?0:rupiah($('#ph').value),d1=$('#p1').value,d2=$('#p2').value;if(!stop&&(!hp||hp>=find(id).h||d1>d2))return alert('Harga promo harus di bawah harga normal, dan tanggal harus benar');kirim('promo',{id,hp,d1,d2})}
 function ganti(id,f){if(!f)return;const im=new Image();im.onerror=()=>alert('Foto tidak bisa dibaca. Pakai JPG atau PNG.');im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const z=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);kirim('ubah',{id,k:'g',v:c.toDataURL('image/jpeg',.8)})};im.src=URL.createObjectURL(f)}
-function hapus(id){if(confirm('Hapus menu ini?')){delete cart[id];kirim('hapus',{id})}}
-function baru(){const n=$('#nn').value.trim(),h=angka($('#nh').value),f=$('#nf').files[0];if(!n||h<=0)return alert('Isi nama dan harga');
+function hapus(id){const m=find(id);popup(`${gambar(m)}<h2>Hapus menu?</h2><p><b>${esc(m.n)}</b><br>${rp(m.h)} · Stok ${+m.s}</p><div class="aksi"><button class="polos" onclick="tutupPop()">Batal</button><button class="bahaya" onclick="tutupPop();delete cart[${+m.id}];kirim('hapus',{id:${+m.id}})">Ya, hapus</button></div>`)}
+function baru(){const n=$('#nn').value.trim(),h=rupiah($('#nh').value),f=$('#nf').files[0];if(!n||h<=0)return alert('Isi nama dan harga');
  const done=g=>{kirim('baru',{n,h,s:Number($('#ns').value)||0,g})};
  if(!f)return done();const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=200;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,200,200);done(c.toDataURL('image/jpeg',.8))};im.src=URL.createObjectURL(f)}
 function tutup(t){const s=angka($('#hitung').value)-t;$('#selisih').textContent=s?(s<0?'Kurang ':'Lebih ')+rp(Math.abs(s)):'Pas'}
@@ -94,7 +110,7 @@ function draw(){
  const list=db.trx.filter(x=>x.tgl>=from&&x.tgl<=to),ok=list.filter(x=>!x.batal);
  const filter=`<div class="box row">Dari <input type="date" value="${from}" onchange="from=this.value;draw()"> sampai <input type="date" value="${to}" onchange="to=this.value;draw()"></div>`;
  if(tab=='Riwayat')h=filter+`<div class="box"><table>${list.slice().reverse().map(x=>`<tr><td>${esc(x.no)}<td>${esc(x.tgl)} ${esc(x.jam)}<td>${x.items.map(i=>esc(i.n)+' × '+ +i.q).join(', ')}<td>${rp(x.t)}<td>${x.batal?'Batal: '+esc(x.batal):esc(x.m)}<td><button onclick="cetak('${esc(x.no)}')">Cetak</button> ${role=='Admin'&&!x.batal?`<button onclick="batal('${esc(x.no)}')">Batalkan</button>`:''}${role=='Admin'&&x.batal?`<button onclick="hapusTrx('${esc(x.no)}')">Hapus</button>`:''}`).join('')||'<tr><td>Belum ada transaksi'}</table></div>`;
- if(tab=='Menu')h=`<div class="box row"><input id="nn" placeholder="Nama menu"><input id="nh" inputmode="numeric" placeholder="Harga"><input id="ns" type="number" placeholder="Stok"><input id="nf" type="file" accept="image/*"><button onclick="baru()">Tambah menu</button></div><div class="box"><table><tr><th>Nama<th>Harga<th>Stok (0 = habis)<th>${db.menu.map(m=>`<tr>${['n','h','s'].map(k=>`<td><input value="${esc(m[k])}" onchange="ubah(${+m.id},'${k}',this.value)">`).join('')}<td>${m.g?`<img src="${esc(m.g)}" alt="" width="42" height="42">`:''}<label>Ganti foto <input type="file" accept="image/*" onchange="ganti(${+m.id},this.files[0])"></label><td><button onclick="hapus(${+m.id})">Hapus</button>`).join('')}</table></div>`;
+ if(tab=='Menu')h=`<div class="box row"><input id="nn" placeholder="Nama menu"><input id="nh" inputmode="numeric" placeholder="Harga"><input id="ns" type="number" placeholder="Stok"><input id="nf" type="file" accept="image/*"><button onclick="baru()">Tambah menu</button></div>${db.menu.some(m=>m.h>0&&m.h<1000)?'<div class="box row">Ada harga yang belum lengkap. <button onclick="perbaiki()">Perbaiki harga (× 1.000)</button></div>':''}<div class="box"><table class="menu"><tr><th>Nama<th>Harga<th>Stok (0 = habis)<th>${db.menu.map(m=>`<tr><td><b>${esc(m.n)}</b><td>${rp(m.h)}<td>${+m.s}<td>${m.g?`<img src="${esc(m.g)}" alt="" width="42" height="42">`:''}<label>Ganti foto <input type="file" accept="image/*" onchange="ganti(${+m.id},this.files[0])"></label><td><button onclick="edit(${+m.id})">Edit</button> <button onclick="hapus(${+m.id})">Hapus</button>`).join('')}</table></div>`;
  if(tab=='Promo')h=`<div class="box row"><select id="pm">${db.menu.map(m=>`<option value="${+m.id}">${esc(m.n)} (${rp(m.h)})`).join('')}</select><input id="ph" inputmode="numeric" placeholder="Harga promo">Mulai <input id="p1" type="date" value="${today()}">Sampai <input id="p2" type="date" value="${today()}"><button onclick="setPromo()">Aktifkan</button><button onclick="setPromo(1)">Hentikan promo menu ini</button></div><div class="box"><b>Daftar promo</b>${db.menu.filter(m=>m.hp>0).map(m=>`<p>${esc(m.n)}: ${rp(m.hp)}, ${esc(m.d1)} s.d. ${esc(m.d2)}</p>`).join('')||'<p>Belum ada promo'}</div>`;
  if(tab=='Laporan'){const per={};ok.forEach(x=>x.items.forEach(i=>per[i.n]=(per[i.n]||0)+i.q));const sum=a=>a.reduce((t,x)=>t+x.t,0),tunai=sum(ok.filter(x=>x.m=='Tunai'));
  h=filter+`<div class="box"><h2>${rp(sum(ok))} dari ${ok.length} transaksi</h2><table><tr><th>Menu<th>Terjual${Object.entries(per).sort((a,b)=>b[1]-a[1]).map(p=>`<tr><td>${esc(p[0])}<td>${p[1]}`).join('')}</table></div><div class="box row">Tutup kasir, penjualan tunai ${rp(tunai)} <input id="hitung" inputmode="numeric" placeholder="Uang dihitung"><button onclick="tutup(${tunai})">Hitung selisih</button><b id="selisih"></b></div>`}
