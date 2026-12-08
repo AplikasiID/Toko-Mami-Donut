@@ -54,7 +54,22 @@ async function pay(){const t=total(),m=$('#metode').value,u=m=='Tunai'?angka($('
  if(!t)return alert('Keranjang kosong');if(u<t)return alert('Uang kurang');uid=uid||Date.now()+'-'+Math.random().toString(36).slice(2);
  const r=await api('bayar',{uid,m,u,tgl:today(),jam:new Date().toLocaleTimeString('id-ID'),items:Object.entries(cart).map(([id,q])=>({id,q}))});
  if(!r)return;cart={};uid='';draw();if(confirm('Kembalian '+rp(u-t)+'. Cetak struk?'))cetak(r.no)}
-function cetak(no){const x=db.trx.find(a=>a.no==no),r=(a,b)=>`<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
+// Cetak dari HP/iPad lewat aplikasi printer
+function cetakHP(x){
+ const ios=/iPad|iPhone/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),android=/Android/i.test(navigator.userAgent);
+ if(!ios&&!android)return false;
+ const angkaRp=n=>Number(n).toLocaleString('id-ID'),kk=(a,b)=>a+' '.repeat(Math.max(1,32-a.length-b.length))+b,garis='-'.repeat(32);
+ const baris=['MAMI DONUT',x.no,x.tgl+' '+x.jam,garis];
+ x.items.forEach(i=>{baris.push(i.n.slice(0,32),kk(i.q+' x '+angkaRp(i.h),angkaRp(i.q*i.h)))});
+ baris.push(garis,kk('TOTAL',angkaRp(x.t)),kk(x.m,angkaRp(x.u)),kk('Kembali',angkaRp(x.u-x.t)));
+ if(x.batal)baris.push('** DIBATALKAN **');baris.push('','Terima kasih','','');
+ if(android){location.href='rawbt:base64,'+btoa(baris.join('\n').replace(/[^\x20-\x7e\n]/g,'?'));return true}
+ const c=document.createElement('canvas');c.width=384;c.height=baris.length*28+10;const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='19px Menlo,monospace';baris.forEach((t,i)=>g.fillText(t,6,28*(i+1),372));
+ const b=atob(c.toDataURL('image/png').split(',')[1]),file=new File([Uint8Array.from(b,k=>k.charCodeAt(0))],x.no+'.png',{type:'image/png'});
+ if(!navigator.canShare||!navigator.canShare({files:[file]}))return false;
+ navigator.share({files:[file]}).catch(e=>{if(e.name!='AbortError')alert('Tekan "Cetak struk terakhir" untuk membagikan struk.')});return true}
+function cetak(no){const x=db.trx.find(a=>a.no==no);if(cetakHP(x))return;const r=(a,b)=>`<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
  $('#struk').innerHTML=`<h3>Mami Donut</h3>${x.no}<br>${x.tgl} ${x.jam}<hr>${x.items.map(i=>esc(i.n)+r(i.q+' x '+rp(i.h),rp(i.q*i.h))+(i.normal>i.h?r('Hemat',rp((i.normal-i.h)*i.q)):'')).join('')}<hr>${r('Total',rp(x.t))}${r(x.m,rp(x.u))}${r('Kembali',rp(x.u-x.t))}${x.batal?'<b>DIBATALKAN</b>':''}<p>Terima kasih</p>`;print()}
 async function kirim(a,d){await api(a,d);draw()}
 function batal(no){const alasan=prompt('Alasan pembatalan:');if(alasan)kirim('batal',{no,alasan})}
