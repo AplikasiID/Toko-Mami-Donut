@@ -38,6 +38,25 @@ input[readonly]{background:transparent;border-color:#a8235a40}
 #msg .ikon{font-size:44px}#msg h2{color:#a8235a}
 @media print{#msg{display:none!important}}
 table.menu label{display:inline-block;padding:10px 14px;border:1px solid #a8235a;border-radius:10px;color:#a8235a;cursor:pointer;white-space:nowrap}table.menu label input[type=file]{display:none}
+nav{display:flex;flex-direction:column;gap:8px}.lain,.atas,.tutupkr{display:none}.habis{opacity:.5}
+@media screen and (max-width:800px){
+header{flex-wrap:nowrap;justify-content:space-between;margin:0;padding:8px 14px;border-radius:0 0 18px 18px;backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff0f5}
+header h1{width:auto;font-size:22px}.atas{display:block}#info{font-size:11px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;flex-direction:row;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -4px 16px #a8235a26}
+nav button{flex:1;padding:0 4px;font-size:13px}.ekstra{display:none}.lain{display:block}
+main{padding-bottom:150px}.grid{gap:8px}.item{padding:8px;margin:0;font-size:13px}.item svg,.item img{width:72px;height:72px}.item p{margin:4px 0}.item button{width:100%}
+#ke{display:block;position:fixed;left:8px;right:8px;bottom:70px;width:auto;z-index:4;font-weight:700;min-height:50px}
+.kr{display:none}body.buka .kr{display:block;position:fixed;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;z-index:6;background:#fbe9ef;padding:12px;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px #0006}
+body.buka .tutupkr{display:block;margin:0 0 8px auto}.kr input,.kr select{width:100%}.kr .row>button{flex:1}
+}
+@media screen and (min-width:801px) and (max-width:1400px){
+header{width:150px}header:not(:empty)+main{margin:0 0 0 184px;max-width:none;box-sizing:border-box;padding:12px 12px 12px 0}
+nav button{min-height:52px;font-size:16px}
+.split{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.split>*{min-width:0}
+.grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.item{font-size:17px}.item svg,.item img{width:120px;height:120px}.item button{width:100%;min-height:50px}
+.kr{position:sticky;top:12px}.kr input,.kr select{width:100%;box-sizing:border-box}.kr .row>button{flex:1;min-height:50px}
+}
+@media screen and (min-width:801px){nav{order:2;flex:1}#info{order:1;text-align:center}.bawah{margin-top:auto}}
 </style></head><body>
 <header></header><main></main><div id="struk"></div><dialog id="pop"></dialog><dialog id="msg"></dialog>
 <script>
@@ -59,13 +78,14 @@ async function api(aksi,data){if(sibuk)return;sibuk=true;document.body.style.cur
  catch(e){alert('Gagal terhubung. Periksa internet dan GAS_URL.')}finally{sibuk=false;document.body.style.cursor=''}}
 async function login(){pin=$('#pin').value;const r=await api('muat');if(r){role=r.role;tab='Kasir';draw()}}
 async function logout(){if(!await tanya('Keluar dari aplikasi?','Ya, keluar','Keluar'))return;role=pin='';cart={};draw()}
-function go(t){tab=t;draw()}
+function go(t){tab=t;document.body.classList.remove('buka');if($('#pop').open)$('#pop').close();draw()}
+function lainnya(){popup(`<h2>Lainnya</h2>${role=='Admin'?`<button onclick="go('Promo')">Promo</button><button onclick="go('Laporan')">Laporan</button>`:''}<button onclick="tutupPop();logout()">Keluar (${role})</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
 async function segar(){$('#info').textContent='Memuat…';if(await api('muat')){draw();$('#info').textContent='✓ Diperbarui '+new Date().toLocaleTimeString('id-ID')}else $('#info').textContent='Gagal memuat'}
 function add(id,d){const q=(cart[id]||0)+d;if(q>find(id).s)return alert('Stok tidak cukup');q>0?cart[id]=q:delete cart[id];uid='';draw()}
 async function pay(){const t=total(),m=$('#metode').value,u=m=='Tunai'?angka($('#uang').value):t;
  if(!t)return alert('Keranjang kosong');if(u<t)return alert('Uang kurang');uid=uid||Date.now()+'-'+Math.random().toString(36).slice(2);
  const r=await api('bayar',{uid,m,u,tgl:today(),jam:new Date().toLocaleTimeString('id-ID'),items:Object.entries(cart).map(([id,q])=>({id,q}))});
- if(!r)return;cart={};uid='';draw();if(await tanya('Kembalian '+rp(u-t),'Cetak struk','Pembayaran berhasil'))cetak(r.no)}
+ if(!r)return;document.body.classList.remove('buka');cart={};uid='';draw();if(await tanya('Kembalian '+rp(u-t),'Cetak struk','Pembayaran berhasil'))cetak(r.no)}
 // Cetak dari HP/iPad lewat aplikasi printer
 function cetakHP(x){
  const ios=/iPad|iPhone/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),android=/Android/i.test(navigator.userAgent);
@@ -116,10 +136,10 @@ function draw(){
  for(const i in cart)if(!find(i))delete cart[i];
  if(!role){$('header').innerHTML='';$('main').innerHTML=`<div class="login"><svg viewBox="0 0 200 200" width="180" role="img" aria-label="Donat stroberi dengan meses"><circle cx="100" cy="100" r="62" fill="none" stroke="#d99a4e" stroke-width="64"/><circle cx="100" cy="97" r="61" fill="none" stroke="#f26d9d" stroke-width="50" stroke-linecap="round"/><rect x="62" y="52" width="16" height="6" rx="3" fill="#fff" transform="rotate(30 70 55)"/><rect x="112" y="40" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(-15 120 43)"/><rect x="146" y="70" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(55 154 73)"/><rect x="150" y="122" width="16" height="6" rx="3" fill="#fff" transform="rotate(-40 158 125)"/><rect x="108" y="152" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(10 116 155)"/><rect x="58" y="136" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(-55 66 139)"/><rect x="38" y="92" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(75 46 95)"/></svg><h1>Mami Donut</h1><p>Masukkan PIN untuk mulai berjualan</p><label for="pin">PIN</label><input id="pin" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"><button onclick="login()">Masuk</button></div>`;return}
  const tabs=role=='Admin'?['Kasir','Riwayat','Menu','Promo','Laporan']:['Kasir','Riwayat'];
- $('header').innerHTML=`<h1>Mami Donut</h1>${tabs.map(t=>`<button onclick="go('${t}')" ${t==tab?'disabled':''}>${t}</button>`).join('')}<button onclick="segar()">↻ Segarkan</button><small id="info"></small><button onclick="logout()">Keluar (${role})</button>`;
+ $('header').innerHTML=`<h1>Mami Donut</h1><button class="atas" aria-label="Segarkan" onclick="segar()">↻</button><nav>${tabs.map(t=>`<button class="${t=='Promo'||t=='Laporan'?'ekstra':''}" onclick="go('${t}')" ${t==tab?'disabled':''}>${t}</button>`).join('')}<button class="ekstra bawah" onclick="segar()">↻ Segarkan</button><button class="ekstra" onclick="logout()">Keluar (${role})</button><button class="lain" onclick="lainnya()">⋯ Lainnya</button></nav><small id="info"></small>`;
  let h='';
- if(tab=='Kasir')h=`<div class="split"><div class="grid">${db.menu.map(m=>`<div class="box item">${m.g?`<img src="${esc(m.g)}" alt="">`:donat(esc(m.w))}<p><b>${esc(m.n)}</b><br>${promo(m)?`<s>${rp(m.h)}</s> <b>${rp(m.hp)}</b>`:rp(m.h)}<br>Stok ${m.s}</p><button onclick="add(${+m.id},1)" ${m.s?'':'disabled'}>${m.s?'+ Keranjang':'Habis'}</button></div>`).join('')}</div>
- <div><div class="box"><b>Keranjang</b>${Object.entries(cart).map(([i,q])=>`<div class="row"><span style="flex:1">${esc(find(i).n)}</span><button onclick="add(${i},-1)">−</button>${q}<button onclick="add(${i},1)">+</button><button onclick="add(${i},-${q})">Hapus</button></div>`).join('')}<h2>${rp(total())}</h2><div class="row"><select id="metode"><option>Tunai<option>QRIS<option>Transfer</select><input id="uang" inputmode="numeric" placeholder="Uang diterima"><button onclick="$('#uang').value=total()">Uang pas</button><button onclick="pay()">Bayar</button></div></div>${db.trx.length?`<div class="box"><button style="width:100%" onclick="cetak('${esc(db.trx[db.trx.length-1].no)}')">Cetak struk terakhir (${esc(db.trx[db.trx.length-1].no)})</button></div>`:''}</div></div><button id="ke" onclick="$('#metode').scrollIntoView({behavior:'smooth',block:'center'})">Keranjang: ${rp(total())}</button>`;
+ if(tab=='Kasir')h=`<div class="split"><div class="grid">${db.menu.map(m=>`<div class="box item ${m.s?'':'habis'}">${m.g?`<img src="${esc(m.g)}" alt="">`:donat(esc(m.w))}<p><b>${esc(m.n)}</b><br>${promo(m)?`<s>${rp(m.h)}</s> <b>${rp(m.hp)}</b>`:rp(m.h)}<br>Stok ${m.s}</p><button onclick="add(${+m.id},1)" ${m.s?'':'disabled'}>${m.s?'+ Tambah':'Habis'}</button></div>`).join('')}</div>
+ <div class="kr"><button class="polos tutupkr" onclick="document.body.classList.remove('buka')">Tutup ✕</button><div class="box"><b>Keranjang</b>${Object.entries(cart).map(([i,q])=>`<div class="row"><span style="flex:1">${esc(find(i).n)}</span><button onclick="add(${i},-1)">−</button>${q}<button onclick="add(${i},1)">+</button><button onclick="add(${i},-${q})">Hapus</button></div>`).join('')}<h2>${rp(total())}</h2><div class="row"><select id="metode"><option>Tunai<option>QRIS<option>Transfer</select><input id="uang" inputmode="numeric" placeholder="Uang diterima"><button onclick="$('#uang').value=total()">Uang pas</button><button onclick="pay()">Bayar</button></div></div>${db.trx.length?`<div class="box"><button style="width:100%" onclick="cetak('${esc(db.trx[db.trx.length-1].no)}')">Cetak struk terakhir (${esc(db.trx[db.trx.length-1].no)})</button></div>`:''}</div></div><button id="ke" onclick="document.body.classList.add('buka')">🛒 ${Object.values(cart).reduce((a,q)=>a+q,0)} item · ${rp(total())}</button>`;
  const list=db.trx.filter(x=>x.tgl>=from&&x.tgl<=to),ok=list.filter(x=>!x.batal);
  const filter=`<div class="box row">Dari <input type="date" value="${from}" onchange="from=this.value;draw()"> sampai <input type="date" value="${to}" onchange="to=this.value;draw()"></div>`;
  if(tab=='Riwayat')h=filter+`<div class="box"><table>${list.slice().reverse().map(x=>`<tr><td>${esc(x.no)}<td>${esc(x.tgl)} ${esc(x.jam)}<td>${x.items.map(i=>esc(i.n)+' × '+ +i.q).join(', ')}<td>${rp(x.t)}<td>${x.batal?'Batal: '+esc(x.batal):esc(x.m)}<td><button onclick="cetak('${esc(x.no)}')">Cetak</button> ${role=='Admin'&&!x.batal?`<button onclick="batal('${esc(x.no)}')">Batalkan</button>`:''}${role=='Admin'&&x.batal?`<button onclick="hapusTrx('${esc(x.no)}')">Hapus</button>`:''}`).join('')||'<tr><td>Belum ada transaksi'}</table></div>`;
