@@ -120,6 +120,10 @@ async function pay(){const t=total(),m=$('#metode').value,u=m=='Tunai'?angka($('
  if(!r)return;document.body.classList.remove('buka');cart={};uid='';draw();if(await tanya('Kembalian '+rp(u-t),'Cetak struk','Pembayaran berhasil'))cetak(r.no)}
 // Cetak dari HP/iPad lewat aplikasi printer
 function cetakHP(x){
+ if(!/Android|iPad|iPhone/i.test(navigator.userAgent)&&!(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))return false;
+ popup(`<h2>Cetak ${esc(x.no)}</h2><button id="kp">Kirim ke printer</button><button class="polos" onclick="tutupPop();cetak('${esc(x.no)}',1)">Cetak lewat browser</button><button class="polos" onclick="tutupPop()">Tutup</button>`);
+ $('#kp').onclick=()=>{if(!kirimPrinter(x))alert('Perangkat ini tidak bisa membagikan struk. Pakai "Cetak lewat browser".')};return true}
+function kirimPrinter(x){
  const ios=/iPad|iPhone/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),android=/Android/i.test(navigator.userAgent);
  if(!ios&&!android)return false;
  const angkaRp=n=>Number(n).toLocaleString('id-ID'),kk=(a,b)=>a+' '.repeat(Math.max(1,32-a.length-b.length))+b,garis='-'.repeat(32);
@@ -128,13 +132,13 @@ function cetakHP(x){
  if(x.sub)baris.push(garis,kk('Subtotal',angkaRp(x.sub)),kk('Diskon',angkaRp(x.disk)),kk('Pajak',angkaRp(x.pajak)),x.tipe);
  baris.push(garis,kk('TOTAL',angkaRp(x.t)),kk(x.m,angkaRp(x.u)),kk('Kembali',angkaRp(x.u-x.t)));
  if(x.batal)baris.push('** DIBATALKAN **');baris.push('','Terima kasih','','');
- if(android){location.href='rawbt:base64,'+btoa(baris.join('\n').replace(/[^\x20-\x7e\n]/g,'?'));return true}
+ if(android){location.href='intent:base64,'+btoa(baris.join('\n').replace(/[^\x20-\x7e\n]/g,'?'))+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';return true}
  const c=document.createElement('canvas');c.width=384;c.height=baris.length*28+10;const g=c.getContext('2d');
  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='19px Menlo,monospace';baris.forEach((t,i)=>g.fillText(t,6,28*(i+1),372));
  const b=atob(c.toDataURL('image/png').split(',')[1]),file=new File([Uint8Array.from(b,k=>k.charCodeAt(0))],x.no+'.png',{type:'image/png'});
  if(!navigator.canShare||!navigator.canShare({files:[file]}))return false;
  navigator.share({files:[file]}).catch(e=>{if(e.name!='AbortError')alert('Tekan "Cetak struk terakhir" untuk membagikan struk.')});return true}
-function cetak(no){const x=db.trx.find(a=>a.no==no);if(cetakHP(x))return;const r=(a,b)=>`<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
+function cetak(no,biasa){const x=db.trx.find(a=>a.no==no);if(!biasa&&cetakHP(x))return;const r=(a,b)=>`<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
  $('#struk').innerHTML=`<h3>Mami Donut</h3>${x.no}<br>${x.tgl} ${x.jam}<hr>${x.items.map(i=>esc(i.n)+r(i.q+' x '+rp(i.h),rp(i.q*i.h))+(i.normal>i.h?r('Hemat',rp((i.normal-i.h)*i.q)):'')).join('')}<hr>${x.sub?r('Subtotal',rp(x.sub))+r('Diskon',rp(x.disk))+r('Pajak',rp(x.pajak)):''}${r('Total',rp(x.t))}${x.tipe||''}${r(x.m,rp(x.u))}${r('Kembali',rp(x.u-x.t))}${x.batal?'<b>DIBATALKAN</b>':''}<p>Terima kasih</p>`;print()}
 async function kirim(a,d){const r=await api(a,d);draw();if(r)dialog('✓ Berhasil',{baru:'Menu baru ditambahkan.',ubah:'Perubahan disimpan.',hapus:'Menu dihapus.',batal:'Transaksi dibatalkan.',hapusTrx:'Riwayat dihapus.',stafSimpan:'Akun disimpan.',stafHapus:'Akun dihapus.',promo:d.hp?'Promo diaktifkan.':'Promo dihentikan.'}[a],'OK')}
 async function batal(no){const alasan=await dialog('Batalkan transaksi','Apa alasannya?','Batalkan transaksi',true,true);if(alasan)kirim('batal',{no,alasan})}
