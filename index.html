@@ -134,7 +134,7 @@ async function lanjutkan(){let t='',h='';try{t=localStorage.md_token;h=localStor
  $('main').innerHTML='<div class="box">Memuat…</div>';const r=await api('muat');
  if(r){role=r.role;tab=h||'Kasir';if(role!='Admin'&&!['Kasir','Riwayat','Laporan'].includes(tab))tab='Kasir'}draw()}
 function go(t){try{localStorage.md_tab=t}catch(e){}tab=t;document.body.classList.remove('buka');if($('#pop').open)$('#pop').close();draw()}
-function lainnya(){popup(`<h2>Lainnya</h2>${role=='Admin'?`<button onclick="go('Riwayat')">Riwayat</button><button onclick="go('Stok')">Stok</button><button onclick="go('Staf')">Staf</button><button onclick="go('Promo')">Promo</button><button onclick="go('Laporan')">Laporan</button>`:''}<button onclick="tutupPop();logout()">Keluar (${role})</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
+function lainnya(){popup(`<h2>Lainnya</h2><button onclick="tutupPop();menuPrinter()">🖨 Koneksi Printer</button>${role=='Admin'?`<button onclick="go('Riwayat')">Riwayat</button><button onclick="go('Stok')">Stok</button><button onclick="go('Staf')">Staf</button><button onclick="go('Promo')">Promo</button><button onclick="go('Laporan')">Laporan</button>`:''}<button onclick="tutupPop();logout()">Keluar (${role})</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
 async function segar(){$('#info').textContent='Memuat…';if(await api('muat')){draw();$('#info').textContent='✓ Diperbarui '+new Date().toLocaleTimeString('id-ID')}else $('#info').textContent='Gagal memuat'}
 function add(id,d){const q=(cart[id]||0)+d;if(q>find(id).s)return alert('Stok tidak cukup');q>0?cart[id]=q:delete cart[id];uid='';draw()}
 async function pay(){const t=total(),m=$('#metode').value,u=m=='Tunai'?angka($('#uang').value):t;
@@ -142,10 +142,51 @@ async function pay(){const t=total(),m=$('#metode').value,u=m=='Tunai'?angka($('
  const r=await api('bayar',{uid,m,u,member:member&&member.hp,tipe,tgl:today(),jam:new Date().toLocaleTimeString('id-ID'),items:Object.entries(cart).map(([id,q])=>({id,q}))});
  if(!r)return;document.body.classList.remove('buka');cart={};uid='';member=false;draw();berhasil(r.no)}
 // Cetak dari HP/iPad lewat aplikasi printer
+let pBT=null,btChar=null;
+const BT_SERVICES=['000018f0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455','e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+async function sambungBT(){
+ if(!navigator.bluetooth)throw new Error('Browser tidak mendukung Web Bluetooth. Gunakan Chrome/Edge di HTTPS.');
+ const dev=pBT&&pBT.device||await navigator.bluetooth.requestDevice({filters:[{namePrefix:'RPP02'}],optionalServices:BT_SERVICES});
+ dev.addEventListener('gattserverdisconnected',()=>{pBT=null;btChar=null});
+ const server=dev.gatt.connected?dev.gatt:await dev.gatt.connect();
+ let targetChar=null;
+ for(const svcUuid of BT_SERVICES){try{const svc=await server.getPrimaryService(svcUuid),chars=await svc.getCharacteristics();targetChar=chars.find(c=>c.properties.writeWithoutResponse||c.properties.write);if(targetChar)break}catch(_){}}
+ if(!targetChar){const services=await server.getPrimaryServices();for(const svc of services){const chars=await svc.getCharacteristics();targetChar=chars.find(c=>c.properties.writeWithoutResponse||c.properties.write);if(targetChar)break}}
+ if(!targetChar)throw new Error('Characteristic tulis data printer tidak ditemukan.');
+ pBT={device:dev,server};btChar=targetChar;return btChar}
+async function kirimDataBT(rawBytes){
+ const ch=btChar||await sambungBT(),chunkSize=100;
+ for(let i=0;i<rawBytes.length;i+=chunkSize){const slice=rawBytes.slice(i,i+chunkSize);if(ch.properties.writeWithoutResponse)await ch.writeValueWithoutResponse(slice);else await ch.writeValue(slice)}}
+function buatBarisStruk(x){
+ const angkaRp=n=>Number(n).toLocaleString('id-ID'),kk=(a,b)=>a+' '.repeat(Math.max(1,32-a.length-b.length))+b,garis='-'.repeat(32);
+ const baris=['MAMI DONUT',x.no,x.tgl+' '+x.jam,garis];
+ x.items.forEach(i=>{baris.push(i.n.slice(0,32),kk(i.q+' x '+angkaRp(i.h),angkaRp(i.q*i.h)))});
+ if(x.sub)baris.push(garis,kk('Subtotal',angkaRp(x.sub)),kk('Diskon',angkaRp(x.disk)),kk('Pajak',angkaRp(x.pajak)),x.tipe);
+ baris.push(garis,kk('TOTAL',angkaRp(x.t)),kk(x.m,angkaRp(x.u)),kk('Kembali',angkaRp(x.u-x.t)));
+ if(x.batal)baris.push('** DIBATALKAN **');baris.push('','Terima kasih','','');return baris}
+async function cetakBT(no){
+ const x=db.trx.find(a=>a.no==no);if(!x)return alert('Data transaksi tidak ditemukan.');
+ try{const teks='\x1b@'+buatBarisStruk(x).join('\n').replace(/[^\x20-\x7e\n]/g,'?')+'\n\n\n';await kirimDataBT(new TextEncoder().encode(teks));alert('Struk '+x.no+' terkirim ke printer Bluetooth.')}
+ catch(e){pBT=null;btChar=null;alert('Gagal cetak Bluetooth: '+(e.message||e))}}
+async function tesCetakBT(){
+ try{await sambungBT();await kirimDataBT(new TextEncoder().encode('\x1b@MAMI DONUT\nTes Koneksi Bluetooth OK\n\n\n'));alert('Koneksi berhasil dan kertas tes sudah dicetak.')}
+ catch(e){pBT=null;btChar=null;alert('Tes Bluetooth gagal: '+(e.message||e))}}
+function menuPrinter(){
+ const statusBT=pBT&&pBT.device&&pBT.device.gatt&&pBT.device.gatt.connected?'Terhubung ('+esc(pBT.device.name||'Printer BT')+')':'Belum terhubung';
+ popup(`<h2>Koneksi Printer</h2><p>Status Bluetooth: <b>${statusBT}</b></p><button onclick="tesCetakBT()">Hubungkan & Tes Cetak BT</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
 function cetakHP(x){
- if(!/Android|iPad|iPhone/i.test(navigator.userAgent)&&!(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))return false;
- popup(`<h2>Cetak ${esc(x.no)}</h2><button id="kp">Kirim ke printer</button><button class="polos" onclick="tutupPop();cetak('${esc(x.no)}',1)">Cetak lewat browser</button><button class="polos" onclick="tutupPop()">Tutup</button>`);
+ if(!/Android|iPad|iPhone/i.test(navigator.userAgent)&&!(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)&&!navigator.bluetooth)return false;
+ popup(`<h2>Cetak ${esc(x.no)}</h2><button onclick="tutupPop();cetakBT('${esc(x.no)}')">Cetak Bluetooth</button><button id="kp">Kirim ke printer (USB/App)</button><button class="polos" onclick="tutupPop();cetak('${esc(x.no)}',1)">Cetak lewat browser</button><button class="polos" onclick="tutupPop()">Tutup</button>`);
  $('#kp').onclick=()=>{if(!kirimPrinter(x))alert('Perangkat ini tidak bisa membagikan struk. Pakai "Cetak lewat browser".')};return true}
+let pUSB=null;
+async function sambungUSB(){const ada=(await navigator.usb.getDevices())[0],d=ada||await navigator.usb.requestDevice({filters:[]});
+ await d.open();if(!d.configuration)await d.selectConfiguration(1);
+ for(const i of d.configuration.interfaces)for(const a of i.alternates)for(const e of a.endpoints)if(e.direction=='out'&&e.type=='bulk'&&a.interfaceClass==7){await d.claimInterface(i.interfaceNumber);if(a.alternateSetting)await d.selectAlternateInterface(i.interfaceNumber,a.alternateSetting);return pUSB={d,ep:e.endpointNumber}}
+ throw new Error('Perangkat ini bukan printer USB')}
+async function cetakUSB(baris){try{if(!pUSB)await sambungUSB();
+ const t=new TextEncoder().encode('\x1b@'+baris.join('\n').replace(/[^\x20-\x7e\n]/g,'?')+'\n\n\n\n');
+ for(let i=0;i<t.length;i+=512)await pUSB.d.transferOut(pUSB.ep,t.slice(i,i+512))}
+ catch(e){pUSB=null;alert('Sambungan USB gagal: '+(e.message||e)+'. Coba cabut dan colok kabel, lalu cetak lagi.')}}
 function kirimPrinter(x){
  const ios=/iPad|iPhone/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),android=/Android/i.test(navigator.userAgent);
  if(!ios&&!android)return false;
@@ -155,6 +196,7 @@ function kirimPrinter(x){
  if(x.sub)baris.push(garis,kk('Subtotal',angkaRp(x.sub)),kk('Diskon',angkaRp(x.disk)),kk('Pajak',angkaRp(x.pajak)),x.tipe);
  baris.push(garis,kk('TOTAL',angkaRp(x.t)),kk(x.m,angkaRp(x.u)),kk('Kembali',angkaRp(x.u-x.t)));
  if(x.batal)baris.push('** DIBATALKAN **');baris.push('','Terima kasih','','');
+ if(android&&navigator.usb){cetakUSB(baris);return true}
  if(android){location.href='intent:base64,'+btoa(baris.join('\n').replace(/[^\x20-\x7e\n]/g,'?'))+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';return true}
  const c=document.createElement('canvas');c.width=384;c.height=baris.length*28+10;const g=c.getContext('2d');
  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='19px Menlo,monospace';baris.forEach((t,i)=>g.fillText(t,6,28*(i+1),372));
@@ -227,7 +269,7 @@ function draw(){
  for(const i in cart)if(!find(i))delete cart[i];
  if(!role){$('header').innerHTML='';$('main').innerHTML=`<div class="login"><div class="kiri"><svg viewBox="0 0 200 200" width="180" role="img" aria-label="Donat stroberi dengan meses"><circle cx="100" cy="100" r="62" fill="none" stroke="#d99a4e" stroke-width="64"/><circle cx="100" cy="97" r="61" fill="none" stroke="#f26d9d" stroke-width="50" stroke-linecap="round"/><rect x="62" y="52" width="16" height="6" rx="3" fill="#fff" transform="rotate(30 70 55)"/><rect x="112" y="40" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(-15 120 43)"/><rect x="146" y="70" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(55 154 73)"/><rect x="150" y="122" width="16" height="6" rx="3" fill="#fff" transform="rotate(-40 158 125)"/><rect x="108" y="152" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(10 116 155)"/><rect x="58" y="136" width="16" height="6" rx="3" fill="#6fd0c4" transform="rotate(-55 66 139)"/><rect x="38" y="92" width="16" height="6" rx="3" fill="#ffd34e" transform="rotate(75 46 95)"/></svg><b>Kasir manis untuk toko donat Anda</b></div><div class="kanan"><h1>Mami Donut</h1><h2>Selamat datang</h2><p>Masuk untuk mulai bertugas</p><div class="pilih"><button id="pk" onclick="peran('Kasir')">Kasir</button><button id="pa" class="polos" onclick="peran('Admin')">Admin</button></div><label for="user">Nama pengguna</label><input id="user" placeholder="Contoh: rina" autocomplete="username" autocapitalize="none"><label for="pin">Kata sandi</label><input id="pin" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"><button type="button" class="polos" onclick="const i=document.getElementById('pin'),b=i.type=='password';i.type=b?'text':'password';this.textContent=b?'🙈 Sembunyikan sandi':'👁 Lihat sandi'">👁 Lihat sandi</button><button onclick="login()">Masuk</button><div class="baris"><label><input type="checkbox" id="ingat" checked> Ingat saya</label><button class="polos" onclick="alert('Hubungi pemilik toko untuk mengganti sandi.')">Lupa sandi?</button></div></div></div>`;return}
  const tabs=role=='Admin'?['Ringkasan','Kasir','Riwayat','Menu','Stok','Promo','Laporan','Staf']:['Kasir','Riwayat',...(db.akses.laporan?['Laporan']:[])];
- $('header').innerHTML=`<div class="judul"><small>${role=='Admin'?'Panel admin':'Kasir: '+esc(nama)}</small><h1>Mami Donut</h1></div><button class="atas" aria-label="Segarkan" onclick="segar()">↻</button><nav>${tabs.map(t=>`<button class="${(role=='Admin'?['Riwayat','Stok','Promo','Laporan','Staf']:[]).includes(t)?'ekstra':''}" onclick="go('${t}')" ${t==tab?'disabled':''}>${ikon(t)}<span>${t=='Menu'?'Produk':t}</span></button>`).join('')}<button class="ekstra bawah" onclick="segar()">↻ Segarkan</button><button class="ekstra" onclick="logout()">Keluar (${role})</button><button class="lain" onclick="lainnya()">${ikon('')}<span>Lainnya</span></button></nav><small id="info"></small>`;
+ $('header').innerHTML=`<div class="judul"><small>${role=='Admin'?'Panel admin':'Kasir: '+esc(nama)}</small><h1>Mami Donut</h1></div><button class="atas" aria-label="Segarkan" onclick="segar()">↻</button><nav>${tabs.map(t=>`<button class="${(role=='Admin'?['Riwayat','Stok','Promo','Laporan','Staf']:[]).includes(t)?'ekstra':''}" onclick="go('${t}')" ${t==tab?'disabled':''}>${ikon(t)}<span>${t=='Menu'?'Produk':t}</span></button>`).join('')}<button class="ekstra bawah" onclick="menuPrinter()">🖨 Printer</button><button class="ekstra" onclick="segar()">↻ Segarkan</button><button class="ekstra" onclick="logout()">Keluar (${role})</button><button class="lain" onclick="lainnya()">${ikon('')}<span>Lainnya</span></button></nav><small id="info"></small>`;
  let h='';
  if(tab=='Kasir')h=`<input class="cari" type="search" placeholder="Cari donat" aria-label="Cari produk" value="${esc(kata)}" oninput="cari(this.value)"><div class="row" style="margin-bottom:10px">${['Semua','Donut','Paket','Minuman'].map(k=>`<button class="${k==kat?'':'polos'}" onclick="kat='${k}';draw()">${k}</button>`).join('')}</div><div class="split"><div class="grid">${db.menu.filter(m=>m.a).map(m=>`<div class="box item ${m.s?'':'habis'}" data-c="${esc(m.c)}">${m.g?`<img src="${esc(m.g)}" alt="">`:donat(esc(m.w))}<p><b>${esc(m.n)}</b><br>${promo(m)?`<s>${rp(m.h)}</s> <b>${rp(m.hp)}</b>`:rp(m.h)}<br>Stok ${m.s}</p><button onclick="add(${+m.id},1)" ${m.s?'':'disabled'}>${m.s?'+ Tambah':'Habis'}</button></div>`).join('')}</div>
  <div class="kr"><button class="polos tutupkr" onclick="document.body.classList.remove('buka')">Tutup ✕</button><div class="box"><div class="baris"><h2>Keranjang</h2><button class="polos" onclick="cart={};draw()">Kosongkan</button></div><div class="pilih">${['Makan di tempat','Bawa pulang'].map(v=>`<button class="${v==tipe?'':'polos'}" onclick="tipe='${v}';draw()">${v}</button>`).join('')}</div>${Object.entries(cart).map(([i,q])=>{const m=find(i);return `<div class="baris isi"><span><b>${esc(m.n)}</b><br><small>${rp(harga(m))}</small></span><span><button class="polos" aria-label="Kurangi" onclick="add(${i},-1)">−</button> ${q} <button aria-label="Tambah" onclick="add(${i},1)">+</button></span></div>`}).join('')||'<p>Keranjang masih kosong. Pilih donat dulu.</p>'}${role=='Admin'||db.akses.diskon?(member?`<div class="baris"><span><b>${esc(member.nama)}</b> · ${+member.poin} poin${member.gratis?' · 1 donut gratis':''}</span><button class="polos" onclick="member=false;draw()">Lepas</button></div>`:`<div class="pilih"><input id="chp" inputmode="tel" placeholder="No. HP member"><button onclick="cekMember($('#chp').value)">Pakai</button><label class="pindai">Scan kartu<input type="file" accept="image/*" capture="environment" hidden onchange="pindai(this.files[0])"></label><button class="polos" onclick="daftarMember()">+ Daftar</button></div>`):''}${[['Subtotal',sub()],['Diskon',potongan()],['Pajak '+atur.pajak+'%',pajak()]].map(a=>`<div class="baris"><span>${a[0]}</span><span>${rp(a[1])}</span></div>`).join('')}<div class="baris"><h2>Total</h2><h2>${rp(total())}</h2></div><button class="lebar" onclick="bayar()" ${total()?'':'disabled'}>Lanjut bayar</button>${db.trx.length?`<button class="polos lebar" onclick="cetak('${esc(db.trx[db.trx.length-1].no)}')">Cetak struk terakhir</button>`:''}</div></div></div><button id="ke" onclick="document.body.classList.add('buka')">🛒 ${Object.values(cart).reduce((a,q)=>a+q,0)} item · ${rp(total())}</button>`;
