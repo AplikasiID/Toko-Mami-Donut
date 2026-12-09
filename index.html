@@ -119,6 +119,9 @@ nav{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}nav button,nav button:
 .split>.grid{grid-auto-rows:max-content!important;align-content:start}
 .split>.grid>.item{align-self:start!important;height:max-content!important;min-height:max-content!important;overflow:visible!important}
 }
+.cp-head{text-align:center}.cp-ikon{width:64px;height:64px;border-radius:20px;background:#FFE3EC;display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 10px}.cp-head p{color:#6E5560;margin-top:4px}
+.cp-st{border-radius:14px;padding:10px 12px;font-size:13px;text-align:left;background:#F8E8EE;color:#6E5560}.cp-st.ok{background:#E3F5E8;color:#1D5B32}.cp-st.mati{background:#FFF0D6;color:#5C3A00}
+.cp-opsi{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;min-height:60px;width:100%}.cp-opsi small{display:block;font-weight:500;opacity:.8;font-size:12px}.cp-i{font-size:24px;flex-shrink:0}
 </style></head><body>
 <header></header><main></main><div id="struk"></div><dialog id="pop"></dialog><dialog id="msg"></dialog>
 <script>
@@ -247,8 +250,11 @@ function menuPrinter(){
  popup(`<h2>Koneksi Printer</h2><p>Status Bluetooth: <b>${statusBT}</b></p><button onclick="tesCetakBT()">Hubungkan & Tes Cetak BT</button><button class="polos" onclick="tutupPop()">Tutup</button>`)}
 function cetakHP(x){
  if(!/Android|iPad|iPhone/i.test(navigator.userAgent)&&!(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)&&!navigator.bluetooth)return false;
- popup(`<h2>Cetak ${esc(x.no)}</h2><button onclick="tutupPop();cetakBT('${esc(x.no)}')">Cetak Bluetooth</button><button id="kp">Kirim ke printer (USB/App)</button><button class="polos" onclick="tutupPop();cetak('${esc(x.no)}',1)">Cetak lewat browser</button><button class="polos" onclick="tutupPop()">Tutup</button>`);
- $('#kp').onclick=()=>{if(!kirimPrinter(x))alert('Perangkat ini tidak bisa membagikan struk. Pakai "Cetak lewat browser".')};return true}
+ const jml=x.items.reduce((a,i)=>a+ +i.q,0),nyambung=!!(pBT&&pBT.device&&pBT.device.gatt&&pBT.device.gatt.connected);
+ popup(`<div class="cp-head"><div class="cp-ikon">🖨</div><h2>Cetak struk</h2><p>${esc(x.no)} · ${jml} item · <b>${rp(x.t)}</b></p></div><div id="cpst" class="cp-st ${nyambung?'ok':''}">${nyambung?'✓ Printer terhubung: '+esc(pBT.device.name||'Printer BT'):'Pastikan printer menyala dan dekat dengan perangkat ini.'}</div><button class="cp-opsi" onclick="tutupPop();cetakBT('${esc(x.no)}')"><span class="cp-i">📶</span><span><b>Printer Bluetooth</b><small>Cetak langsung ke printer kasir</small></span></button><button class="cp-opsi polos" id="kp"><span class="cp-i">🔌</span><span><b>USB / Aplikasi printer</b><small>Lewat kabel USB atau RawBT</small></span></button><button class="cp-opsi polos" onclick="tutupPop();cetak('${esc(x.no)}',1)"><span class="cp-i">🌐</span><span><b>Cetak lewat browser</b><small>Dialog cetak bawaan perangkat</small></span></button><button class="polos" onclick="tutupPop()">Tutup</button>`);
+ $('#kp').onclick=()=>{if(!kirimPrinter(x))alert('Perangkat ini tidak bisa membagikan struk. Pakai "Cetak lewat browser".')};
+ if(navigator.bluetooth&&navigator.bluetooth.getAvailability)navigator.bluetooth.getAvailability().then(ok=>{const e=$('#cpst');if(e&&!ok&&!nyambung){e.className='cp-st mati';e.innerHTML='⚠ Bluetooth perangkat ini mati. Nyalakan Bluetooth dulu, lalu pilih Printer Bluetooth.'}}).catch(()=>{});
+ return true}
 let pUSB=null;
 async function sambungUSB(){const ada=(await navigator.usb.getDevices())[0],d=ada||await navigator.usb.requestDevice({filters:[]});
  await d.open();if(!d.configuration)await d.selectConfiguration(1);
