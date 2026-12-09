@@ -108,12 +108,17 @@ nav{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}nav button,nav button:
 .cat{width:100%;box-sizing:border-box;min-height:36px;margin-top:4px;font-size:13px}
 @media screen and (min-width:801px){
 .split{height:calc(100vh - 190px);height:calc(100dvh - 190px);min-height:360px;align-items:stretch}
-.split>.grid{overflow-y:auto;align-content:start;padding:2px 6px 12px 2px;overscroll-behavior:contain}
+.split>.grid{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding:2px 6px 12px 2px;overscroll-behavior:contain}
 .split>.kr{position:static;height:100%;display:flex;flex-direction:column;min-height:0}
 .kr>.box{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;overflow-y:auto}
 .daftar{flex:1;min-height:90px;overflow-y:auto;overscroll-behavior:contain}
 }
+.split>.grid>.item{overflow:visible;min-height:max-content;flex-shrink:0}
 @media screen and (max-width:800px){.daftar{max-height:32vh;overflow-y:auto}}
+@media screen and (min-width:801px){
+.split>.grid{grid-auto-rows:max-content!important;align-content:start}
+.split>.grid>.item{align-self:start!important;height:max-content!important;min-height:max-content!important;overflow:visible!important}
+}
 </style></head><body>
 <header></header><main></main><div id="struk"></div><dialog id="pop"></dialog><dialog id="msg"></dialog>
 <script>
